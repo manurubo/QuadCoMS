@@ -1,0 +1,45 @@
+cff-version: 1.2.0
+title: "QuadCoMS: A four-branch contrastive learning framework for metabolite identification from tandem mass spectra"
+message: "If you use QuadCoMS or its pretrained weights in your research, please cite the preprint below."
+type: software
+license: MIT
+authors:
+  - family-names: Ruiz-Botella
+    given-names: Manuel
+    affiliation: "Department of Chemical Engineering, Universitat Rovira i Virgili, Tarragona, Catalonia"
+  - family-names: Capellades
+    given-names: Jordi
+    affiliation: "Metabolomics Platform, Institut de Recerca Biomèdica Catalunya Sud, Hospital Universitari Sant Joan de Reus, Reus, Catalonia"
+  - family-names: Giné
+    given-names: Roger
+    affiliation: "Department of Electronic Engineering, Universitat Rovira i Virgili, Tarragona, Catalonia"
+  - family-names: Yanes
+    given-names: Oscar
+    affiliation: "Metabolomics Platform, Institut de Recerca Biomèdica Catalunya Sud, Hospital Universitari Sant Joan de Reus, Reus, Catalonia"
+  - family-names: Sales-Pardo
+    given-names: Marta
+    email: marta.sales@urv.cat
+    affiliation: "Department of Chemical Engineering, Universitat Rovira i Virgili, Tarragona, Catalonia"
+  - family-names: Guimerà
+    given-names: Roger
+    email: roger.guimera@urv.cat
+    affiliation: "Department of Chemical Engineering, Universitat Rovira i Virgili, Tarragona, Catalonia; ICREA, Barcelona, Catalonia"
+preferred-citation:
+  type: article
+  title: "A four-branch contrastive learning framework for metabolite identification from tandem mass spectra"
+  authors:
+    - family-names: Ruiz-Botella
+      given-names: Manuel
+    - family-names: Capellades
+      given-names: Jordi
+    - family-names: Giné
+      given-names: Roger
+    - family-names: Yanes
+      given-names: Oscar
+    - family-names: Sales-Pardo
+      given-names: Marta
+    - family-names: Guimerà
+      given-names: Roger
+  journal: "bioRxiv"
+  year: 2026
+  notes: "Preprint (DOI to be added upon posting on bioRxiv)"

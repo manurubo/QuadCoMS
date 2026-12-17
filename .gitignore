@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+_snapshot/
+data/
+outputs/
+runs/
+*.npz
+# Model weights are distributed separately (see README)
+model/*.pt
