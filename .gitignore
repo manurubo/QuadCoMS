@@ -8,3 +8,4 @@ runs/
 *.npz
 # Model weights are distributed separately (see README)
 model/*.pt
+entrena_reproduccion

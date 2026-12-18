@@ -18,7 +18,7 @@ from typing import Dict, List, Optional, Sequence
 import pandas as pd
 import torch
 from torch.utils.data import Dataset
-from torch_geometric.data import Batch
+from torch_geometric.data import Batch, Data
 from tqdm import tqdm
 
 from quadcoms.featurization import featurize_graph, is_valid_graph, smiles_to_graph
@@ -87,22 +87,49 @@ def _featurize_smiles(smiles: str):
     if not is_valid_graph(graph):
         return None
     data, fp = featurize_graph(graph)
-    return data, fp.to(torch.uint8)
+    # Return NumPy arrays across processes so PyTorch does not keep one shared-memory
+    # mmap/FD alive per tensor (which hits Linux vm.max_map_count on large datasets).
+    return (
+        data.x.numpy(),
+        data.edge_index.numpy(),
+        data.edge_attr.numpy(),
+        data.xA.numpy(),
+        fp.to(torch.uint8).numpy(),
+    )
+
+
+def _arrays_to_feature(arrays) -> tuple:
+    x, edge_index, edge_attr, xA, fp = arrays
+    data = Data(
+        x=torch.from_numpy(x),
+        edge_index=torch.from_numpy(edge_index),
+        edge_attr=torch.from_numpy(edge_attr),
+        xA=torch.from_numpy(xA),
+    )
+    return data, torch.from_numpy(fp)
 
 
 def featurize_molecules(smiles: Sequence[str], workers: int = 8, cache_path: Optional[str] = None) -> Dict[str, tuple]:
     """SMILES -> (PyG Data, uint8 fingerprint) for valid molecules; optionally cached to a .pt file."""
     if cache_path and os.path.exists(cache_path):
         cached = torch.load(cache_path, weights_only=False)
-        missing = [s for s in smiles if s not in cached]
+        missing = list(dict.fromkeys(s for s in smiles if s not in cached))
         if not missing:
             return cached
     else:
-        cached, missing = {}, list(smiles)
+        cached, missing = {}, list(dict.fromkeys(smiles))
     with ProcessPoolExecutor(max_workers=workers) as pool:
-        feats = list(tqdm(pool.map(_featurize_smiles, missing, chunksize=64), total=len(missing), desc="Featurizing"))
-    cached.update({s: f for s, f in zip(missing, feats) if f is not None})
+        for s, arrays in tqdm(
+            zip(missing, pool.map(_featurize_smiles, missing, chunksize=64)),
+            total=len(missing),
+            desc="Featurizing",
+        ):
+            if arrays is not None:
+                cached[s] = _arrays_to_feature(arrays)
     if cache_path:
+        parent = os.path.dirname(os.path.abspath(cache_path))
+        if parent:
+            os.makedirs(parent, exist_ok=True)
         torch.save(cached, cache_path)
     return cached
 

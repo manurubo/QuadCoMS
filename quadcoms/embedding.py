@@ -8,7 +8,7 @@ from typing import Dict, List, Sequence, Tuple
 import numpy as np
 import torch
 import torch.nn.functional as F
-from torch_geometric.data import Batch
+from torch_geometric.data import Batch, Data
 from tqdm import tqdm
 
 from quadcoms.data import QuerySet, fixed_single, pooled_singles
@@ -23,9 +23,28 @@ def _featurize(smiles: str, require_connected: bool):
             return None
         if require_connected and not is_valid_graph(graph):
             return None
-        return featurize_graph(graph)
+        data, fp = featurize_graph(graph)
+        # Return NumPy arrays across processes to avoid exhausting shared-memory mmaps/FDs.
+        return (
+            data.x.numpy(),
+            data.edge_index.numpy(),
+            data.edge_attr.numpy(),
+            data.xA.numpy(),
+            fp.numpy(),
+        )
     except Exception:
         return None
+
+
+def _arrays_to_feature(arrays):
+    x, edge_index, edge_attr, xA, fp = arrays
+    data = Data(
+        x=torch.from_numpy(x),
+        edge_index=torch.from_numpy(edge_index),
+        edge_attr=torch.from_numpy(edge_attr),
+        xA=torch.from_numpy(xA),
+    )
+    return data, torch.from_numpy(fp)
 
 
 def _featurize_chunk(args):
@@ -51,7 +70,7 @@ def embed_molecules(
     with ProcessPoolExecutor(max_workers=workers) as pool:
         results = pool.map(_featurize_chunk, [(c, require_connected) for c in chunks])
         for chunk, feats in tqdm(zip(chunks, results), total=len(chunks), desc="Embedding molecules"):
-            ok = [(s, f) for s, f in zip(chunk, feats) if f is not None]
+            ok = [(s, _arrays_to_feature(f)) for s, f in zip(chunk, feats) if f is not None]
             if not ok:
                 continue
             batch = Batch.from_data_list([f[0] for _, f in ok]).to(device)

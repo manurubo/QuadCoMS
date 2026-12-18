@@ -225,15 +225,40 @@ def morgan_fingerprint(graph: nx.MultiGraph) -> torch.Tensor:
     return torch.Tensor(list(AllChem.GetMorganFingerprintAsBitVect(mol, radius=FP_RADIUS, nBits=FP_BITS)))
 
 
-def featurize_graph(graph: nx.MultiGraph) -> Tuple[Data, torch.Tensor]:
-    """One molecule -> (PyG ``Data`` with x / edge_index / edge_attr / xA, Morgan fingerprint)."""
+def featurize_graph_only(graph: nx.MultiGraph) -> Data:
+    """One molecule -> PyG ``Data`` with x / edge_index / edge_attr / xA (without Morgan fingerprint)."""
     xA, x = molecule_and_atom_features(graph)
     edge_index, edge_attr = bond_features(graph)
     dist = torch.Tensor(normalized_2d_distances(graph))
     bond_length = dist[edge_index[0], edge_index[1]].unsqueeze(1)
     pad = torch.zeros(edge_attr.shape[0], EDGE_DIM - edge_attr.shape[1] - 1)  # 16 + length + 1 zero column
     edge_attr = torch.cat([edge_attr, bond_length, pad], dim=1)
-    return Data(x=x, edge_index=edge_index, edge_attr=edge_attr, xA=xA), morgan_fingerprint(graph)
+    return Data(x=x, edge_index=edge_index, edge_attr=edge_attr, xA=xA)
+
+
+def featurize_graph(graph: nx.MultiGraph) -> Tuple[Data, torch.Tensor]:
+    """One molecule -> (PyG ``Data`` with x / edge_index / edge_attr / xA, Morgan fingerprint)."""
+    return featurize_graph_only(graph), morgan_fingerprint(graph)
+
+
+def featurize_smiles_graph_arrays(smiles: str):
+    """SMILES -> (x, edge_index, edge_attr, xA) NumPy arrays, or None if invalid / > MAX_ATOMS.
+
+    Returns plain NumPy arrays so multiprocessing workers do not open per-tensor shared-memory mmaps.
+    """
+    try:
+        graph = smiles_to_graph(smiles)
+        if graph is None or graph.number_of_nodes() > MAX_ATOMS or graph.number_of_edges() == 0:
+            return None
+        data = featurize_graph_only(graph)
+        return (
+            data.x.numpy(),
+            data.edge_index.numpy(),
+            data.edge_attr.numpy(),
+            data.xA.numpy(),
+        )
+    except Exception:
+        return None
 
 
 def featurize_batch(graphs: Sequence[nx.MultiGraph]) -> Tuple[Batch, torch.Tensor]:
